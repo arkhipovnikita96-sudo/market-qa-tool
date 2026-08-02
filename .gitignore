@@ -1,0 +1,9 @@
+# Generated at runtime — not part of the tool itself
+qa_history.jsonl
+qa_report_live.md
+qa_history.selftest.jsonl
+qa_report.selftest.md
+sites_config.selftest.effective.json
+__pycache__/
+*.pyc
+cron.log
