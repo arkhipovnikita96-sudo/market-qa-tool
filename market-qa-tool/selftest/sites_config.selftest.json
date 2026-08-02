@@ -1,0 +1,30 @@
+{
+  "us": {
+    "url": "http://localhost:8123/us.html",
+    "expected_lang_prefix": "en",
+    "currency_symbols": ["$"],
+    "promo_code": "GIFT20",
+    "campaign_year": 2025
+  },
+  "de": {
+    "url": "http://localhost:8123/de.html",
+    "expected_lang_prefix": "de",
+    "currency_symbols": ["€"],
+    "promo_code": "GESCHENK20",
+    "campaign_year": 2025
+  },
+  "fr": {
+    "url": "http://localhost:8123/fr.html",
+    "expected_lang_prefix": "fr",
+    "currency_symbols": ["€"],
+    "promo_code": "CADEAU20",
+    "campaign_year": 2025
+  },
+  "ae": {
+    "url": "http://localhost:8123/ae.html",
+    "expected_lang_prefix": "en",
+    "currency_symbols": ["AED"],
+    "promo_code": "GIFT20",
+    "campaign_year": 2025
+  }
+}

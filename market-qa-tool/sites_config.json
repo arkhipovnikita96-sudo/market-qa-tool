@@ -1,0 +1,30 @@
+{
+  "us": {
+    "url": "https://REPLACE-ME.example.com/us",
+    "expected_lang_prefix": "en",
+    "currency_symbols": ["$"],
+    "promo_code": "GIFT20",
+    "campaign_year": 2025
+  },
+  "de": {
+    "url": "https://REPLACE-ME.example.com/de",
+    "expected_lang_prefix": "de",
+    "currency_symbols": ["€"],
+    "promo_code": "GESCHENK20",
+    "campaign_year": 2025
+  },
+  "fr": {
+    "url": "https://REPLACE-ME.example.com/fr",
+    "expected_lang_prefix": "fr",
+    "currency_symbols": ["€"],
+    "promo_code": "CADEAU20",
+    "campaign_year": 2025
+  },
+  "ae": {
+    "url": "https://REPLACE-ME.example.com/ae",
+    "expected_lang_prefix": "en",
+    "currency_symbols": ["AED"],
+    "promo_code": "GIFT20",
+    "campaign_year": 2025
+  }
+}

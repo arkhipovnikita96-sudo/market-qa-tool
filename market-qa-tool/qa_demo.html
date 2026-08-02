@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Market QA — Landing Page Diagnostics</title>
+<style>
+  :root{
+    --bg: #EDEFEE;
+    --surface: #FFFFFF;
+    --ink: #14181A;
+    --ink-muted: #5B6366;
+    --pass: #1E7A5C;
+    --pass-bg: #E7F2EC;
+    --fail: #B23A2E;
+    --fail-bg: #FBEAE7;
+    --warn: #B4790E;
+    --warn-bg: #FBF0DD;
+    --hairline: #D8DCDB;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .app{ display:grid; grid-template-columns: 220px 1fr; min-height:100vh; }
+  @media (max-width: 760px){ .app{ grid-template-columns: 1fr; } .sidebar{ border-right:none; border-bottom:1px solid var(--hairline);} }
+
+  .sidebar{
+    background: var(--surface); border-right:1px solid var(--hairline);
+    padding: 20px 14px; display:flex; flex-direction:column; gap:2px;
+  }
+  .brand{
+    font-family: var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    color: var(--ink-muted); margin: 4px 6px 16px;
+  }
+  .brand b{ color:var(--ink); display:block; font-size:13px; letter-spacing:.06em; margin-top:2px;}
+  .tab{
+    font-family: var(--mono); font-size:13px; text-align:left; background:none; border:none;
+    padding:10px 10px; border-radius:6px; cursor:pointer; color:var(--ink-muted);
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .tab:hover{ background:var(--bg); color:var(--ink); }
+  .tab.active{ background:var(--ink); color:#fff; }
+  .tab .dots{ display:flex; gap:3px; }
+  .dot{ width:6px; height:6px; border-radius:50%; background: var(--fail); }
+  .tab.active .dot{ background:#fff; opacity:.85; }
+  .dot.ok{ background: var(--pass); }
+  .tab.active .dot.ok{ background:#fff; opacity:.5; }
+
+  .sidebar-note{ margin-top:auto; font-size:11.5px; line-height:1.5; color:var(--ink-muted); padding:10px 8px 2px; border-top:1px solid var(--hairline); }
+
+  main{ padding: 28px 32px 60px; max-width: 980px; }
+  h1{ font-family: var(--mono); font-size:20px; letter-spacing:-.01em; margin:0 0 4px; }
+  .subtitle{ color: var(--ink-muted); font-size:13.5px; margin:0 0 22px; max-width: 62ch; }
+
+  .status-strip{
+    display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:8px;
+    font-family: var(--mono); font-size:13px; margin-bottom:22px; border:1px solid var(--hairline);
+  }
+  .status-strip.clean{ background: var(--pass-bg); color: var(--pass); border-color: #bfe0d2; }
+  .status-strip.dirty{ background: var(--fail-bg); color: var(--fail); border-color: #f0c9c2; }
+  .status-strip .count{ font-size:15px; font-weight:600; }
+
+  .panel{ background: var(--surface); border:1px solid var(--hairline); border-radius:10px; margin-bottom:20px; overflow:hidden; }
+  .panel-head{
+    padding:12px 16px; border-bottom:1px solid var(--hairline); font-family: var(--mono);
+    font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-muted);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .checklist{ padding:6px; }
+  .rule{
+    display:grid; grid-template-columns: 90px 1fr; gap:14px; padding:12px 10px;
+    border-bottom:1px solid var(--hairline); align-items:start;
+  }
+  .rule:last-child{ border-bottom:none; }
+  .pill{
+    font-family: var(--mono); font-size:11px; font-weight:600; letter-spacing:.04em;
+    padding:3px 8px; border-radius:20px; text-align:center; height:fit-content; white-space:nowrap;
+  }
+  .pill.pass{ background:var(--pass-bg); color:var(--pass); }
+  .pill.fail-high{ background:var(--fail-bg); color:var(--fail); }
+  .pill.fail-med{ background:var(--warn-bg); color:var(--warn); }
+  .rule-body .rule-name{ font-family: var(--mono); font-size:13px; margin-bottom:3px; }
+  .rule-body .rule-detail{ font-size:12.5px; color: var(--ink-muted); line-height:1.5; }
+  .rule-body .rule-detail.pass-text{ color: var(--pass); }
+
+  .source-wrap{ max-height: 420px; overflow:auto; }
+  pre.source{
+    margin:0; padding:14px 16px; font-family: var(--mono); font-size:12px; line-height:1.65;
+    white-space: pre-wrap; word-break: break-word; color: var(--ink);
+  }
+  mark.hit-high{ background:#f7d2cb; color:var(--fail); border-radius:3px; padding:0 2px; font-weight:600; }
+  mark.hit-med{ background:#f7e3ba; color:var(--warn); border-radius:3px; padding:0 2px; font-weight:600; }
+
+  .custom-form{ padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .custom-form label{ font-family: var(--mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-muted); }
+  .custom-form select, .custom-form textarea{
+    font-family: var(--mono); font-size:12.5px; padding:8px 10px; border:1px solid var(--hairline);
+    border-radius:6px; background:#fbfbfb; color:var(--ink); resize:vertical;
+  }
+  .custom-form textarea{ min-height:160px; }
+  .run-btn{
+    font-family: var(--mono); font-size:12.5px; letter-spacing:.04em; background:var(--ink); color:#fff;
+    border:none; padding:9px 16px; border-radius:6px; cursor:pointer; align-self:flex-start;
+  }
+  .run-btn:hover{ opacity:.88; }
+  .legend{ font-size:11.5px; color:var(--ink-muted); padding: 0 16px 14px; }
+  .legend span{ display:inline-flex; align-items:center; gap:5px; margin-right:16px; }
+  .legend .sw{ width:9px; height:9px; border-radius:2px; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar" id="sidebar">
+    <div class="brand">MARKET QA<b>Landing Page Diagnostics</b></div>
+    <!-- tabs injected by JS -->
+    <div class="sidebar-note">Runs the same 6 rules as <code>qa_rules.py</code>, entirely in your browser. Nothing here is sent anywhere.</div>
+  </nav>
+  <main>
+    <h1>Landing Page Diagnostics</h1>
+    <p class="subtitle">Pick a market to see the checker run against its real page source, or paste your own HTML to test it live.</p>
+
+    <div class="status-strip" id="statusStrip"></div>
+
+    <div class="panel">
+      <div class="panel-head"><span>Checklist</span><span id="ruleCount"></span></div>
+      <div class="checklist" id="checklist"></div>
+    </div>
+
+    <div class="panel" id="customPanel" style="display:none">
+      <div class="panel-head"><span>Custom page</span></div>
+      <div class="custom-form">
+        <div>
+          <label>Rules to apply (market)</label><br>
+          <select id="customMarket">
+            <option value="us">US — expects $, en, GIFT20, 2025</option>
+            <option value="de">DE — expects €, de, GESCHENK20, 2025</option>
+            <option value="fr">FR — expects €, fr, CADEAU20, 2025</option>
+            <option value="ae">AE — expects AED, en, GIFT20, 2025</option>
+          </select>
+        </div>
+        <div>
+          <label>Paste page HTML (View Source) — not a URL</label>
+          <div style="font-size:11.5px;color:var(--ink-muted);line-height:1.5;margin:2px 0 6px;">
+            This demo runs entirely in your browser. Browsers block page JavaScript from
+            fetching other websites' content (CORS), so it can't go fetch a URL for you —
+            paste the page's raw HTML instead. Easiest way: open the real page, right-click →
+            <b>"View Page Source"</b> (or press Ctrl/Cmd+U), select all, copy, paste below.
+          </div>
+          <textarea id="customHtml" placeholder="Paste raw HTML here, e.g.&#10;&lt;html lang=&quot;en-US&quot;&gt;...&lt;/html&gt;&#10;&#10;(Not a URL — this box checks HTML source, not live links.)"></textarea>
+        </div>
+        <button class="run-btn" id="runCustom">Run checks</button>
+        <div style="font-size:11.5px;color:var(--ink-muted);">
+          Want to check a real live URL on a schedule? That needs a script that runs outside
+          the browser — see <code>qa_checker_live.py</code> in the full tool package, which
+          fetches real URLs directly (no browser, no CORS restriction) and can run hourly.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <span>Annotated source</span>
+        <span id="sourceMeta" style="font-weight:normal;"></span>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:#f7d2cb"></i>high severity</span>
+        <span><i class="sw" style="background:#f7e3ba"></i>medium severity</span>
+      </div>
+      <div class="source-wrap"><pre class="source" id="sourceView"></pre></div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ---------- fixture pages (byte-identical to the ones the tool ships with) ---------- */
+const FIXTURES = {
+us: {url:"us.html", label:"US", cfg:{expected_lang_prefix:"en", currency_symbols:["$"], promo_code:"GIFT20", campaign_year:2025}, html:
+`<!DOCTYPE html>
+<html lang="en-US">
+<head><meta charset="utf-8"><title>Groupon — Holiday Gift Sale | Up to 30% Off Local Experiences</title></head>
+<body style="font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f4f4">
+<div style="background:#0b6b3a;color:#fff;padding:14px 24px;font-size:14px;text-align:center">
+  🎁 Holiday Gift Sale — extra 20% off gift-ready deals with code <b>GIFT20</b> · Ends Dec 24, 2025
+</div>
+<div style="max-width:920px;margin:24px auto;padding:0 16px">
+  <h1 style="color:#222">Give an experience they'll remember</h1>
+  <p style="color:#555">Spa days, dinners, getaways — delivered instantly as a digital gift.</p>
+  <div style="display:flex;gap:16px">
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Luxury Day Spa — 90-min Massage</h3>
+      <p><s>$120.00</s> <b style="color:#0b6b3a">$84.00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Save 30%</span></p>
+      <a href="/deals/us/luxury-day-spa" style="color:#0b6b3a">View deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>3-Course Dinner for Two — Downtown</h3>
+      <p><s>$90.00</s> <b style="color:#0b6b3a">$63.00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Save 30%</span></p>
+      <a href="/deals/us/dinner-for-two" style="color:#0b6b3a">View deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Groupon Gift Card — Instant Delivery</h3>
+      <p><b style="color:#0b6b3a">From $25.00</b></p>
+      <a href="/gifts/us/gift-card" style="color:#0b6b3a">Send a gift →</a>
+    </div>
+  </div>
+  <p style="text-align:center;margin:28px 0"><a href="/us/holiday-gifts" style="background:#0b6b3a;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none">Shop all gift deals</a></p>
+  <p style="color:#999;font-size:12px;text-align:center">Use code GIFT20 at checkout. Offer ends Dec 24, 2025 at 11:59 PM local time.</p>
+</div>
+</body>
+</html>`},
+de: {url:"de.html", label:"DE", cfg:{expected_lang_prefix:"de", currency_symbols:["€"], promo_code:"GESCHENK20", campaign_year:2025}, html:
+`<!DOCTYPE html>
+<html lang="de-DE">
+<head><meta charset="utf-8"><title>Groupon — Weihnachts-Sale | Bis zu 30% Rabatt</title></head>
+<body style="font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f4f4">
+<div style="background:#0b6b3a;color:#fff;padding:14px 24px;font-size:14px;text-align:center">
+  🎁 Weihnachts-Sale — 20% extra auf Geschenk-Deals mit Code <b>GESCHENK20</b> · Endet am 24. Dez. 2025
+</div>
+<div style="max-width:920px;margin:24px auto;padding:0 16px">
+  <h1 style="color:#222">Verschenke ein unvergessliches Erlebnis</h1>
+  <p style="color:#555">Spa-Tage, Dinner, Kurztrips — sofort als digitales Geschenk lieferbar.</p>
+  <div style="display:flex;gap:16px">
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Luxus-Spa — 90-Min-Massage</h3>
+      <p><s>€100,00</s> <b style="color:#0b6b3a">€60,00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Spare 30%</span></p>
+      <a href="/deals/de/luxus-spa" style="color:#0b6b3a">Zum Deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>3-Gänge-Dinner für Zwei</h3>
+      <p><s>$90.00</s> <b style="color:#0b6b3a">$63.00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Spare 30%</span></p>
+      <a href="/deals/de/dinner-fuer-zwei" style="color:#0b6b3a">Zum Deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Groupon Geschenkkarte — Sofortversand</h3>
+      <p><b style="color:#0b6b3a">Ab €25,00</b></p>
+      <a href="/gifts/de/geschenkkarte" style="color:#0b6b3a">Geschenk senden →</a>
+    </div>
+  </div>
+  <p style="text-align:center;margin:28px 0"><a href="/de/weihnachtsgeschenke" style="background:#0b6b3a;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none">Alle Geschenk-Deals ansehen</a></p>
+  <p style="color:#999;font-size:12px;text-align:center">Code GESCHENK20 an der Kasse einlösen. Angebot endet am 24. Dezember 2025 um 23:59 Uhr.</p>
+</div>
+</body>
+</html>`},
+fr: {url:"fr.html", label:"FR", cfg:{expected_lang_prefix:"fr", currency_symbols:["€"], promo_code:"CADEAU20", campaign_year:2025}, html:
+`<!DOCTYPE html>
+<html lang="fr-FR">
+<head><meta charset="utf-8"><title>Groupon — Soldes de Noël | Jusqu'à -30% sur les expériences locales</title></head>
+<body style="font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f4f4">
+<div style="background:#0b6b3a;color:#fff;padding:14px 24px;font-size:14px;text-align:center">
+  🎁 Soldes de Noël — 20% de réduction supplémentaire avec le code <b>CADEAU20</b> · Se termine le 2 décembre 2024
+</div>
+<div style="max-width:920px;margin:24px auto;padding:0 16px">
+  <h1 style="color:#222">Offrez une expérience inoubliable</h1>
+  <p style="color:#555">Spa, dîners, escapades — livrés instantanément en cadeau numérique.</p>
+  <div style="display:flex;gap:16px">
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Spa de luxe — Massage 90 min</h3>
+      <p><s>100,00 €</s> <b style="color:#0b6b3a">70,00 €</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">-30%</span></p>
+      <a href="/deals/fr/spa-de-luxe" style="color:#0b6b3a">Voir l'offre →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Dîner 3 plats pour deux</h3>
+      <p><s>90,00 €</s> <b style="color:#0b6b3a">63,00 €</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">-30%</span></p>
+      <a href="/deals/fr/diner-pour-deux-404" style="color:#0b6b3a">Voir l'offre →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Carte cadeau Groupon — Livraison instantanée</h3>
+      <p><b style="color:#0b6b3a">À partir de 25,00 €</b></p>
+      <a href="/gifts/fr/carte-cadeau" style="color:#0b6b3a">Envoyer un cadeau →</a>
+    </div>
+  </div>
+  <p style="text-align:center;margin:28px 0"><a href="/fr/cadeaux-de-noel" style="background:#0b6b3a;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none">Voir tous les cadeaux</a></p>
+  <p style="color:#999;font-size:12px;text-align:center">Utilisez le code CADEAU20 lors du paiement. L'offre se termine le 24 décembre 2025 à 23h59.</p>
+</div>
+</body>
+</html>`},
+ae: {url:"ae.html", label:"AE", cfg:{expected_lang_prefix:"en", currency_symbols:["AED"], promo_code:"GIFT20", campaign_year:2025}, html:
+`<!DOCTYPE html>
+<html lang="en-AE">
+<head><meta charset="utf-8"><title>Groupon — Holiday Gift Sale | Dubai &amp; Abu Dhabi</title></head>
+<body style="font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f4f4">
+<div style="background:#0b6b3a;color:#fff;padding:14px 24px;font-size:14px;text-align:center">
+  🎁 Holiday Gift Sale — extra 20% off gift-ready deals with code <b>GIFT20</b> · Ends Dec 24, 2025
+</div>
+<div style="max-width:920px;margin:24px auto;padding:0 16px">
+  <h1 style="color:#222">{{market_hero_title}}</h1>
+  <p style="color:#555">Spa days, desert safaris, fine dining — delivered instantly as a digital gift.</p>
+  <div style="display:flex;gap:16px">
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Luxury Spa Day — Palm Jumeirah</h3>
+      <p><s>$120.00</s> <b style="color:#0b6b3a">$84.00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Save 30%</span></p>
+      <a href="/deals/ae/luxury-spa-day" style="color:#0b6b3a">View deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Desert Safari with BBQ Dinner</h3>
+      <p><s>AED 350.00</s> <b style="color:#0b6b3a">AED 245.00</b> <span style="background:#ffe9a8;padding:2px 6px;border-radius:4px">Save 30%</span></p>
+      <a href="/deals/ae/desert-safari" style="color:#0b6b3a">View deal →</a>
+    </div>
+    <div style="flex:1;background:#fff;border-radius:8px;padding:16px">
+      <h3>Groupon Gift Card — Instant Delivery</h3>
+      <p><b style="color:#0b6b3a">From AED 100.00</b></p>
+      <a href="/gifts/ae/gift-card" style="color:#0b6b3a">Send a gift →</a>
+    </div>
+  </div>
+  <p style="text-align:center;margin:28px 0"><a href="/ae/holiday-gifts" style="background:#0b6b3a;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none">Shop all gift deals</a></p>
+  <p style="color:#999;font-size:12px;text-align:center">Use code GIFT20 at checkout. Offer ends Dec 24, 2025 at 11:59 PM GST.</p>
+</div>
+</body>
+</html>`}
+};
+
+/* ---------- rule engine (ported from qa_rules.py) ---------- */
+const MONTHS = {
+  jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,
+  aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12,
+  januar:1,februar:2,"märz":3,"mär":3,mai:5,juni:6,juli:7,oktober:10,okt:10,dezember:12,dez:12,
+  janvier:1,"février":2,fevrier:2,mars:3,avril:4,juin:6,juillet:7,"août":8,aout:8,septembre:9,
+  octobre:10,novembre:11,"décembre":12,decembre:12
+};
+const MONTH_ALTS = Object.keys(MONTHS).sort((a,b)=>b.length-a.length).map(m=>m.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+const MONTH_RE = MONTH_ALTS.join("|");
+const DATE_PATTERNS = [
+  new RegExp("\\b(\\d{1,2})\\.?\\s*("+MONTH_RE+")\\.?,?\\s*(\\d{4})\\b","gi"),
+  new RegExp("\\b("+MONTH_RE+")\\.?\\s+(\\d{1,2}),?\\s*(\\d{4})\\b","gi"),
+];
+const PRICE_RE = /(\$|€|£|AED|PLN|zł)\s?[\d][\d.,]*/g;
+const PLACEHOLDER_RE = /\{\{.*?\}\}/g;
+const HREF_RE = /href="([^"]*)"/g;
+const LANG_RE = /<html[^>]*\blang="([^"]+)"/i;
+
+function normMonth(tok){ return MONTHS[tok.toLowerCase()]; }
+
+function extractDates(html){
+  const found = [];
+  DATE_PATTERNS.forEach(pat=>{
+    pat.lastIndex = 0;
+    let m;
+    while((m = pat.exec(html)) !== null){
+      let day, monthTok, year;
+      if(/^\d+$/.test(m[1])){ day=m[1]; monthTok=m[2]; year=m[3]; }
+      else { monthTok=m[1]; day=m[2]; year=m[3]; }
+      const month = normMonth(monthTok);
+      if(month) found.push({y:+year, mo:month, d:+day, raw:m[0], start:m.index, end:m.index+m[0].length});
+    }
+  });
+  return found;
+}
+
+function checkHtml(html, market, cfg){
+  const issues = [];
+
+  // 1. currency mismatch
+  const allowed = new Set(cfg.currency_symbols);
+  const symbolHits = [...html.matchAll(PRICE_RE)];
+  const badHits = symbolHits.filter(m=>!allowed.has(m[1]));
+  const badSymbols = [...new Set(badHits.map(m=>m[1]))];
+  if(badSymbols.length){
+    issues.push({type:"currency_mismatch", severity:"high",
+      detail:`Found currency symbol(s) ${JSON.stringify(badSymbols)} not expected for market '${market}' (expected only ${JSON.stringify([...allowed])}).`,
+      ranges: badHits.map(m=>({start:m.index, end:m.index+m[0].length}))});
+  }
+
+  // 2. unreplaced placeholders
+  const placeholderHits = [...html.matchAll(PLACEHOLDER_RE)];
+  if(placeholderHits.length){
+    issues.push({type:"unreplaced_placeholder", severity:"high",
+      detail:`Unreplaced template placeholder(s) found: ${JSON.stringify(placeholderHits.map(m=>m[0]))}`,
+      ranges: placeholderHits.map(m=>({start:m.index, end:m.index+m[0].length}))});
+  }
+
+  // 3. date inconsistency / wrong year
+  const dates = extractDates(html);
+  const distinctKey = d => `${d.y}-${d.mo}-${d.d}`;
+  const distinctMap = new Map();
+  dates.forEach(d=>distinctMap.set(distinctKey(d), d));
+  const distinct = [...distinctMap.values()];
+  if(distinct.length > 1){
+    issues.push({type:"date_inconsistency", severity:"high",
+      detail:`Multiple different dates found on the same page: ${JSON.stringify(distinct.map(d=>`${d.y}-${String(d.mo).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`))} (raw matches: ${JSON.stringify(dates.map(d=>d.raw))})`,
+      ranges: dates.map(d=>({start:d.start, end:d.end}))});
+  }
+  const offYear = distinct.filter(d=>d.y !== cfg.campaign_year);
+  if(offYear.length){
+    issues.push({type:"unexpected_year", severity:"high",
+      detail:`Date(s) with year != ${cfg.campaign_year}: ${JSON.stringify(offYear.map(d=>`${d.y}-${String(d.mo).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`))}`,
+      ranges: offYear.map(d=>({start:d.start, end:d.end}))});
+  }
+
+  // 4. broken/suspicious links
+  const hrefHits = [...html.matchAll(HREF_RE)];
+  hrefHits.forEach(m=>{
+    const href = m[1];
+    if(href.trim()==="" || href.trim()==="#"){
+      issues.push({type:"broken_link", severity:"medium", detail:`Empty or placeholder href: "${href}"`,
+        ranges:[{start:m.index, end:m.index+m[0].length}]});
+    } else if(/-404\b|\/404\b/.test(href)){
+      issues.push({type:"broken_link", severity:"high", detail:`Link looks broken/placeholder: "${href}"`,
+        ranges:[{start:m.index, end:m.index+m[0].length}]});
+    }
+  });
+
+  // 5. lang mismatch
+  const langMatch = html.match(LANG_RE);
+  if(langMatch){
+    const langVal = langMatch[1].toLowerCase();
+    if(!langVal.startsWith(cfg.expected_lang_prefix)){
+      const idx = html.indexOf(langMatch[0]);
+      issues.push({type:"lang_attribute_mismatch", severity:"medium",
+        detail:`<html lang="${langMatch[1]}"> does not match expected prefix "${cfg.expected_lang_prefix}" for market "${market}".`,
+        ranges:[{start:idx, end:idx+langMatch[0].length}]});
+    }
+  } else {
+    issues.push({type:"lang_attribute_missing", severity:"low", detail:"No <html lang=...> attribute found.", ranges:[]});
+  }
+
+  // 6. promo code missing
+  if(!html.includes(cfg.promo_code)){
+    issues.push({type:"promo_code_missing", severity:"high",
+      detail:`Expected promo code "${cfg.promo_code}" not found anywhere on the page.`, ranges:[]});
+  }
+
+  return issues;
+}
+
+/* ---------- rendering ---------- */
+const RULE_LABELS = {
+  currency_mismatch: "Currency symbol matches market",
+  unreplaced_placeholder: "No unreplaced template tags",
+  date_inconsistency: "Dates consistent across the page",
+  unexpected_year: "Dates match the campaign year",
+  broken_link: "No broken/placeholder links",
+  lang_attribute_mismatch: "<html lang> matches market",
+  lang_attribute_missing: "<html lang> present",
+  promo_code_missing: "Promo code present on page",
+};
+const ALL_RULE_KEYS = ["currency_mismatch","unreplaced_placeholder","date_inconsistency","unexpected_year","broken_link","lang_attribute_mismatch","promo_code_missing"];
+
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function renderAnnotatedSource(html, issues){
+  const ranges = [];
+  issues.forEach(iss=>{
+    (iss.ranges||[]).forEach(r=>ranges.push({...r, sev: iss.severity}));
+  });
+  ranges.sort((a,b)=>a.start-b.start);
+  // merge nothing fancy; just walk through
+  let out = "";
+  let cursor = 0;
+  ranges.forEach(r=>{
+    if(r.start < cursor) return; // skip overlaps for simplicity
+    out += escapeHtml(html.slice(cursor, r.start));
+    const cls = r.sev === "high" ? "hit-high" : "hit-med";
+    out += `<mark class="${cls}">${escapeHtml(html.slice(r.start, r.end))}</mark>`;
+    cursor = r.end;
+  });
+  out += escapeHtml(html.slice(cursor));
+  return out;
+}
+
+function render(market, cfg, html){
+  const issues = checkHtml(html, market, cfg);
+  const highCount = issues.filter(i=>i.severity==="high").length;
+  const medCount = issues.filter(i=>i.severity==="medium").length;
+  const total = highCount + medCount + issues.filter(i=>i.severity==="low").length;
+
+  // status strip
+  const strip = document.getElementById("statusStrip");
+  if(total===0){
+    strip.className = "status-strip clean";
+    strip.innerHTML = `<span>✅</span><span>No issues detected on this page.</span>`;
+  } else {
+    strip.className = "status-strip dirty";
+    strip.innerHTML = `<span>⚠</span><span class="count">${total} issue${total>1?"s":""} found</span><span>(${highCount} high, ${medCount} medium)</span>`;
+  }
+
+  // checklist: show one row per rule TYPE that's relevant, pass if no issue of that type, fail if present
+  const checklist = document.getElementById("checklist");
+  checklist.innerHTML = "";
+  const foundTypes = new Map();
+  issues.forEach(i=>{ if(!foundTypes.has(i.type)) foundTypes.set(i.type, i); });
+
+  const rows = [
+    "currency_mismatch","unreplaced_placeholder","date_inconsistency","unexpected_year",
+    "broken_link","lang_attribute_mismatch","lang_attribute_missing","promo_code_missing"
+  ];
+  rows.forEach(key=>{
+    const hit = foundTypes.get(key);
+    const row = document.createElement("div");
+    row.className = "rule";
+    if(hit){
+      const pillClass = hit.severity==="high" ? "fail-high" : "fail-med";
+      row.innerHTML = `<span class="pill ${pillClass}">${hit.severity.toUpperCase()}</span>
+        <div class="rule-body"><div class="rule-name">${RULE_LABELS[key]}</div><div class="rule-detail">${escapeHtml(hit.detail)}</div></div>`;
+    } else {
+      row.innerHTML = `<span class="pill pass">PASS</span>
+        <div class="rule-body"><div class="rule-name">${RULE_LABELS[key]}</div><div class="rule-detail pass-text">No problem found.</div></div>`;
+    }
+    checklist.appendChild(row);
+  });
+  document.getElementById("ruleCount").textContent = `${rows.length - Array.from(foundTypes.keys()).filter(k=>rows.includes(k)).length} / ${rows.length} passing`;
+
+  // source
+  document.getElementById("sourceMeta").textContent = market ? `market: ${market}` : "";
+  document.getElementById("sourceView").innerHTML = renderAnnotatedSource(html, issues);
+}
+
+/* ---------- tabs / wiring ---------- */
+const sidebar = document.getElementById("sidebar");
+const order = ["us","de","fr","ae"];
+let currentTab = "us";
+
+function buildTabs(){
+  // remove old tabs (keep brand + note)
+  [...sidebar.querySelectorAll(".tab")].forEach(t=>t.remove());
+  const note = sidebar.querySelector(".sidebar-note");
+
+  order.forEach(key=>{
+    const fx = FIXTURES[key];
+    const issues = checkHtml(fx.html, key, fx.cfg);
+    const n = issues.filter(i=>i.severity!=="low").length;
+    const btn = document.createElement("button");
+    btn.className = "tab" + (key===currentTab ? " active" : "");
+    btn.innerHTML = `<span>${fx.label} — ${fx.url}</span><span class="dots">${
+      n===0 ? '<span class="dot ok"></span>' : Array.from({length:Math.min(n,4)}).map(()=>'<span class="dot"></span>').join("")
+    }</span>`;
+    btn.addEventListener("click", ()=>selectTab(key));
+    sidebar.insertBefore(btn, note);
+  });
+
+  const customBtn = document.createElement("button");
+  customBtn.className = "tab" + (currentTab==="custom" ? " active" : "");
+  customBtn.textContent = "＋ Paste your own HTML";
+  customBtn.addEventListener("click", ()=>selectTab("custom"));
+  sidebar.insertBefore(customBtn, note);
+}
+
+function selectTab(key){
+  currentTab = key;
+  document.getElementById("customPanel").style.display = key==="custom" ? "block" : "none";
+  buildTabs();
+  if(key==="custom"){
+    const mk = document.getElementById("customMarket").value;
+    const cfgSource = FIXTURES[mk].cfg;
+    const val = document.getElementById("customHtml").value || FIXTURES[mk].html;
+    render(mk, cfgSource, val);
+  } else {
+    const fx = FIXTURES[key];
+    render(key, fx.cfg, fx.html);
+  }
+}
+
+document.getElementById("runCustom").addEventListener("click", ()=>{
+  const mk = document.getElementById("customMarket").value;
+  const cfgSource = FIXTURES[mk].cfg;
+  const val = document.getElementById("customHtml").value;
+  if(!val.trim()){ alert("Paste some HTML first — or try editing one of the sample pages here."); return; }
+  const looksLikeBareUrl = /^\s*https?:\/\/\S+\s*$/i.test(val) && !val.includes("<");
+  if(looksLikeBareUrl){
+    alert(
+      "That looks like a URL, not HTML — this in-browser demo can't fetch external pages " +
+      "(browsers block that for security, it's called CORS).\n\n" +
+      "Open that page, right-click → \"View Page Source\" (or Ctrl/Cmd+U), copy everything, " +
+      "and paste that HTML into the box instead.\n\n" +
+      "To actually check a live URL on a schedule, use qa_checker_live.py from the full tool " +
+      "package — that runs outside the browser and can fetch real URLs directly."
+    );
+    return;
+  }
+  render(mk, cfgSource, val);
+});
+
+// init
+selectTab("us");
+</script>
+</body>
+</html>
