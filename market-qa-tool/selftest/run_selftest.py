@@ -90,7 +90,7 @@ def main():
     try:
         httpd, port = start_local_server()
     except OSError as e:
-        print(f"\n❌ Could not start local server: {e}")
+        print(f"\nFAIL: Could not start local server: {e}")
         print(f"   Ports {PORT}-{PORT+2} all appear to be in use.")
         print("   Close whatever is using them and try again.")
         sys.exit(1)
@@ -118,7 +118,7 @@ def main():
         os.remove(effective_config_path)
 
     if result.returncode not in (0, 1):
-        print("\n❌ FAIL — the checker script crashed instead of completing normally.")
+        print("\nFAIL: the checker script crashed instead of completing normally.")
         print(result.stdout)
         print(result.stderr)
         sys.exit(1)
@@ -142,8 +142,8 @@ def main():
         types_ok = expected_types.issubset(found_types)
         ok = count_ok and types_ok
 
-        status = "✅ PASS" if ok else "❌ FAIL"
-        print(f"      {status}  {market.upper():4s} — expected {expected_count} issue(s), found {len(issues)}")
+        status = "PASS" if ok else "FAIL"
+        print(f"      {status}  {market.upper():4s} - expected {expected_count} issue(s), found {len(issues)}")
         if not ok:
             all_ok = False
             print(f"             expected types: {sorted(expected_types) or '(none)'}")
@@ -151,13 +151,13 @@ def main():
 
     print("\n[4/4] Result:")
     if all_ok:
-        print("      ✅ SELF-TEST PASSED — the tool is correctly installed and")
+        print("      SELF-TEST PASSED - the tool is correctly installed and")
         print("         detecting the same known issues it was built to catch.")
         print("\n      Next step: open sites_config.json (NOT the selftest one)")
         print("      and replace the placeholder URLs with your real market")
         print("      site URLs. See README.md for scheduling instructions.")
     else:
-        print("      ❌ SELF-TEST FAILED — something is not behaving as expected.")
+        print("      SELF-TEST FAILED - something is not behaving as expected.")
         print("         Check that qa_rules.py and qa_checker_live.py were not")
         print("         modified, and that selftest/qa_fixture/*.html are intact.")
 

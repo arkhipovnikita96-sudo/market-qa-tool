@@ -89,7 +89,7 @@ def run(config_path, history_file="qa_history.jsonl", report_file="qa_report_liv
     for market, cfg in config.items():
         url = cfg.get("url")
         if not url:
-            report_lines.append(f"\n## {market.upper()}\n- ⚠️ no URL configured, skipped.")
+            report_lines.append(f"\n## {market.upper()}\n- WARNING: no URL configured, skipped.")
             continue
 
         status, html, err = fetch(url)
@@ -112,9 +112,9 @@ def run(config_path, history_file="qa_history.jsonl", report_file="qa_report_liv
 
         report_lines.append(f"\n## {market.upper()}  ({url})")
         if not issues:
-            report_lines.append("- ✅ No issues detected.")
+            report_lines.append("- PASS: No issues detected.")
         for iss in issues:
-            tag = "🆕 NEW" if issue_signature(iss) in new_sigs else "↩️ recurring"
+            tag = "NEW" if issue_signature(iss) in new_sigs else "RECURRING"
             report_lines.append(f"- **[{iss['severity'].upper()}] {iss['type']}** ({tag}) — {iss['detail']}")
             if issue_signature(iss) in new_sigs:
                 any_new_issues = True
